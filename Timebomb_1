@@ -1,0 +1,190 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local enabled = false
+local locked = false
+local currentTarget = nil
+
+-- حذف الواجهة السابقة إن وُجدت
+if CoreGui:FindFirstChild("FA_054_GUI") then
+	CoreGui.FA_054_GUI:Destroy()
+end
+
+-- إنشاء الواجهة (GUI) باللون الأسود والأبيض
+local gui = Instance.new("ScreenGui")
+gui.Name = "FA_054_GUI"
+gui.ResetOnSpawn = false
+gui.Parent = CoreGui
+
+local frame = Instance.new("Frame")
+frame.Name = "MainFrame"
+frame.Size = UDim2.new(0, 192, 0, 90)
+frame.Position = UDim2.new(0.5, -96, 0.25, 0)
+frame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 255, 255)
+stroke.Thickness = 1.5
+stroke.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 28)
+title.BackgroundTransparency = 1
+title.Text = "FA_054"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = frame
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0.58, 0, 0, 36)
+toggleBtn.Position = UDim2.new(0.06, 0, 0.44, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+toggleBtn.Text = "OFF"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 12
+toggleBtn.Parent = frame
+
+local btnCorner = Instance.new("UICorner")
+btnCorner.CornerRadius = UDim.new(0, 7)
+btnCorner.Parent = toggleBtn
+
+local btnStroke = Instance.new("UIStroke")
+btnStroke.Color = Color3.fromRGB(255, 255, 255)
+btnStroke.Thickness = 1.2
+btnStroke.Parent = toggleBtn
+
+local lockBtn = Instance.new("TextButton")
+lockBtn.Size = UDim2.new(0, 38, 0, 36)
+lockBtn.Position = UDim2.new(0.68, 0, 0.44, 0)
+lockBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+lockBtn.Text = "🔓"
+lockBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+lockBtn.Font = Enum.Font.GothamBold
+lockBtn.TextSize = 14
+lockBtn.Parent = frame
+
+local lockCorner = Instance.new("UICorner")
+lockCorner.CornerRadius = UDim.new(0, 7)
+lockCorner.Parent = lockBtn
+
+local lockStroke = Instance.new("UIStroke")
+lockStroke.Color = Color3.fromRGB(255, 255, 255)
+lockStroke.Thickness = 1.2
+lockStroke.Parent = lockBtn
+
+local function updateUI()
+	if enabled then
+		toggleBtn.Text = "ON"
+		toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		toggleBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+	else
+		toggleBtn.Text = "OFF"
+		toggleBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+		toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	end
+
+	if locked then
+		frame.Draggable = false
+		lockBtn.Text = "🔒"
+		lockBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		lockBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		stroke.Color = Color3.fromRGB(255, 255, 255)
+	else
+		frame.Draggable = true
+		lockBtn.Text = "🔓"
+		lockBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+		lockBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		stroke.Color = Color3.fromRGB(200, 200, 200)
+	end
+end
+
+updateUI()
+
+local function toggleState()
+	enabled = not enabled
+	if not enabled then
+		currentTarget = nil
+	end
+	updateUI()
+end
+
+local function toggleLock()
+	locked = not locked
+	updateUI()
+end
+
+toggleBtn.MouseButton1Click:Connect(toggleState)
+lockBtn.MouseButton1Click:Connect(toggleLock)
+
+-- تحديث أقرب لاعب عندما تكون الأداة ممسوكة في اليد
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		if not enabled then
+			currentTarget = nil
+			continue
+		end
+
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local tool = char and char:FindFirstChildOfClass("Tool")
+		if not root or not tool then
+			currentTarget = nil
+			continue
+		end
+
+		local myPos = root.Position
+		local bestTarget = nil
+		local bestDist = math.huge
+
+		for _, v in ipairs(Players:GetPlayers()) do
+			if v == player or not v.Character then continue end
+			local tr = v.Character:FindFirstChild("HumanoidRootPart")
+			local hum = v.Character:FindFirstChildOfClass("Humanoid")
+			if tr and hum and hum.Health > 0 then
+				local d = (myPos - tr.Position).Magnitude
+				if d < bestDist then
+					bestDist = d
+					bestTarget = v
+				end
+			end
+		end
+
+		currentTarget = bestTarget
+	end
+end)
+
+-- تحريك الشخصية نحو أقرب لاعب
+RunService.RenderStepped:Connect(function()
+	if not enabled then return end
+
+	local char = player.Character
+	local hum = char and char:FindFirstChild("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local tool = char and char:FindFirstChildOfClass("Tool")
+	if not hum or not root or not tool then return end
+
+	if currentTarget and currentTarget.Character then
+		local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
+		local targetHum = currentTarget.Character:FindFirstChild("Humanoid")
+		if targetRoot and targetHum and targetHum.Health > 0 then
+			local targetPos = targetRoot.Position
+			hum:MoveTo(targetPos)
+			if (root.Position - targetPos).Magnitude < 2 then
+				hum:MoveTo(targetPos + targetRoot.CFrame.LookVector * 2)
+			end
+		end
+	end
+end)
